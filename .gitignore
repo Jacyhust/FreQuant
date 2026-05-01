@@ -1,0 +1,48 @@
+# Data, model, and generated result artifacts
+data/
+datasets/
+models/
+results/
+logs/
+tmp/
+temp/
+cache/
+.cache/
+
+# Build outputs and compiled objects
+build/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+Makefile
+*.o
+*.obj
+*.so
+*.a
+*.dylib
+*.dll
+*.exe
+
+# Python and notebook caches
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+*.py[cod]
+
+# Large datasets, model checkpoints, and generated arrays
+*.gguf
+*.bin
+*.safetensors
+*.pt
+*.pth
+*.onnx
+*.npy
+*.npz
+*.csv
+
+# Logs and LaTeX-style intermediates
+*.log
+*.aux
+*.out
+*.toc
