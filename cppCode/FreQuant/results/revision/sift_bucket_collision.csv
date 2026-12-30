@@ -1,0 +1,7 @@
+dataset,pair_type,encoder,rotation_seed,fit_rows,queries,passes,width,pairs,coordinate_collision_rate
+sift10m,exact_top10,unshifted_unclipped,42,4096,1000,1,17.05986976623535,10000,0.2895265625
+sift10m,exact_top10,fitted_unclipped,42,4096,1000,1,17.05986976623535,10000,0.2893796875
+sift10m,exact_top10,fitted_shared_width,42,4096,1000,1,17.05986976623535,10000,0.28955859375
+sift10m,random,unshifted_unclipped,42,4096,1000,1,17.05986976623535,10000,0.1278125
+sift10m,random,fitted_unclipped,42,4096,1000,1,17.05986976623535,10000,0.1277375
+sift10m,random,fitted_shared_width,42,4096,1000,1,17.05986976623535,10000,0.1277390625

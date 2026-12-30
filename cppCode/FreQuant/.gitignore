@@ -1,0 +1,13 @@
+/build/
+/datasets/*
+!/datasets/README.md
+/figures/
+/results/runs/
+/third_party/
+/.venv/
+*.graph.bin
+*.log
+__pycache__/
+*.py[cod]
+/experiments/dimension/libprojection80.so
+/experiments/dimension/native_validation.json

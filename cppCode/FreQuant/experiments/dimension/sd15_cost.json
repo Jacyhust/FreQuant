@@ -1,0 +1,28 @@
+{
+  "mode": "cost",
+  "dimensions": [128, 384, 1536, 3072, 4096, 8192, 16384],
+  "transforms": ["dense_orthogonal", "randomized_hadamard"],
+  "seeds": [41, 42, 43],
+  "bits": 4,
+  "tail_fraction": 0.005,
+  "base_rows": 10000,
+  "fit_rows": 1024,
+  "query_rows": 1000,
+  "single_query_samples": 100,
+  "timing_repeats": 3,
+  "base_batch_rows": 256,
+  "query_batch_rows": 256,
+  "blas_threads": 80,
+  "projection_threads": 80,
+  "data_seed": 20261106,
+  "fit_seed": 20261106,
+  "output_dir": "../../results/runs/sd15_projection",
+  "execution_enabled": true,
+  "cost_source": {
+    "id": "noisezoo_sd15_real_cost",
+    "dimension": 16384,
+    "base_fbin": "../../datasets/sd15.fbin",
+    "query_fbin": "../../datasets/sd15_query.fbin",
+    "coordinate_selection": "prefix"
+  }
+}

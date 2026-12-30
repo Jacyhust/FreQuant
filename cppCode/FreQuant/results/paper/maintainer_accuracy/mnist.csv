@@ -1,0 +1,4 @@
+dataset,method,top1_mean,top1_std,recall_mean,recall_std,repeats,base,queries,dim,bits,refine_N
+mnist,RaBitQ,1.0,0.0,1.0,0.0,3,59800,200,784,4,100
+mnist,TurboQuant-MSE,1.0,0.0,1.0,0.0,3,59800,200,784,4,100
+mnist,TurboQuant-Prod,1.0,0.0,1.0,0.0,3,59800,200,784,4,100

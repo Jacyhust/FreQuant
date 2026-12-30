@@ -1,0 +1,267 @@
+--- a/include/index.h
++++ b/include/index.h
+@@ -1,6 +1,7 @@
+ #pragma once
+ 
+ #include <cassert>
++#include <functional>
+ #include <shared_mutex>
+ #include <string>
+ #include <unordered_map>
+@@ -125,6 +126,10 @@
+     }
+ 
+     std::vector<T> _data;
++    std::function<const T *(uint32_t)> external_vector;
++    const T *vector_at(uint32_t id) const {
++      return external_vector ? external_vector(id) : _data.data() + size_t(id) * _dim;
++    }
+     Distance<T> *_distance = nullptr;
+     pipeann::Metric _dist_metric;
+ 
+--- a/include/nbr/rabitq/utils/space.hpp
++++ b/include/nbr/rabitq/utils/space.hpp
+@@ -46,7 +46,7 @@
+         auto cur = _mm512_loadu_ps(&vec0[i]);
+         cur = _mm512_mul_ps(_mm512_sub_ps(cur, lo512), od512);
+         auto i8 = _mm512_cvtepi32_epi8(_mm512_cvtps_epi32(cur));
+-        _mm_storeu_epi8(&result[i], i8);
++        _mm_storeu_si128((__m128i*)&result[i], i8);
+       }
+       for (; i < dim; ++i) {
+         result[i] = static_cast<uint8_t>(std::round((vec0[i] - lo) * one_over_delta));
+@@ -69,7 +69,7 @@
+         auto cur = _mm512_loadu_ps(&vec0[i]);
+         cur = _mm512_mul_ps(_mm512_sub_ps(cur, lo512), ow512);
+         auto i16 = _mm512_cvtepi32_epi16(_mm512_cvtps_epi32(cur));
+-        _mm256_storeu_epi16(&result[i], i16);
++        _mm256_storeu_si256((__m256i*)&result[i], i16);
+       }
+       for (; i < dim; ++i) {
+         result[i] = static_cast<uint16_t>(std::round((vec0[i] - lo) * one_over_delta));
+--- /dev/null
++++ b/include/partition_cache.h
+@@ -0,0 +1,62 @@
++#pragma once
++#include <filesystem>
++#include <chrono>
++#include "utils.h"
++namespace pipeann {
++inline double elapsed_s(std::chrono::steady_clock::time_point t) {
++  return std::chrono::duration<double>(std::chrono::steady_clock::now()-t).count();
++}
++inline void phase_log(const PiPNNConfig& pc,const std::string& name,double seconds) {
++  LOG(INFO) << "PHASE " << name << " seconds=" << seconds;
++  if(!pc.phase_log.empty()) {
++    std::ofstream out(pc.phase_log,std::ios::app);
++    out.exceptions(std::ios::failbit|std::ios::badbit);
++    out << "{\"phase\":\"" << name << "\",\"wall_seconds\":" << seconds << "}\n";
++  }
++}
++using SavedPartitions=std::vector<std::vector<uint32_t>>;
++inline std::string partition_identity(const PiPNNConfig& pc,uint64_t n,uint64_t d) {
++  std::ostringstream o;
++  o<<"set_union_v1:"<<pc.input_identity<<':'<<n<<':'<<d<<':'<<pc.seed<<':'<<pc.first_layer_fanout<<':'<<pc.second_layer_fanout
++   <<':'<<pc.cmax<<':'<<pc.cmin<<':'<<pc.pmax<<':'<<std::setprecision(9)<<pc.p_samp;
++  return o.str();
++}
++inline void save_partitions(const std::string& path,const SavedPartitions& blocks,const std::string& identity) {
++  if(path.empty())return;
++  if(std::filesystem::exists(path))throw std::runtime_error("Refusing to overwrite partition: "+path);
++  std::ofstream out(path+".partial",std::ios::binary);
++  out.exceptions(std::ios::failbit|std::ios::badbit);
++  out.write("PIPART01",8);
++  uint64_t ilen=identity.size(),nblocks=blocks.size(),members=0;
++  for(const auto& b:blocks) members+=b.size();
++  for(auto x:{ilen,nblocks,members})out.write((char*)&x,8);
++  out.write(identity.data(),ilen);
++  uint64_t off=0;out.write((char*)&off,8);
++  for(const auto& b:blocks){off+=b.size();out.write((char*)&off,8);}
++  for(const auto& b:blocks)out.write((char*)b.data(),b.size()*4);
++  out.flush();out.close();
++  int fd=open((path+".partial").c_str(),O_RDONLY);
++  if(fd<0||fsync(fd)!=0)throw std::runtime_error("Partition fsync failed");
++  close(fd);std::filesystem::rename(path+".partial",path);
++  LOG(INFO)<<"PARTITIONS_SAVED path="<<path<<" blocks="<<nblocks<<" memberships="<<members;
++}
++inline SavedPartitions load_partitions(const std::string& path,const std::string& identity,uint64_t n) {
++  std::ifstream in(path,std::ios::binary);in.exceptions(std::ios::failbit|std::ios::badbit);
++  char magic[8];in.read(magic,8);if(std::memcmp(magic,"PIPART01",8))throw std::runtime_error("Bad partition magic");
++  uint64_t ilen,nb,members;in.read((char*)&ilen,8);in.read((char*)&nb,8);in.read((char*)&members,8);
++  if(ilen>8192||nb>members||members>100*n)throw std::runtime_error("Bad partition sizes");
++  std::string stored(ilen,'\0');in.read(stored.data(),ilen);
++  if(stored!=identity)throw std::runtime_error("Partition input/configuration mismatch");
++  if(std::filesystem::file_size(path)!=32+ilen+8*(nb+1)+4*members)throw std::runtime_error("Partition size mismatch");
++  std::vector<uint64_t> offsets(nb+1);in.read((char*)offsets.data(),8*(nb+1));
++  if(offsets.front()!=0||offsets.back()!=members)throw std::runtime_error("Bad partition offsets");
++  SavedPartitions result(nb);
++  for(uint64_t b=0;b<nb;++b){
++    if(offsets[b+1]<offsets[b]||offsets[b+1]-offsets[b]>n)throw std::runtime_error("Invalid partition length");
++    result[b].resize(offsets[b+1]-offsets[b]);in.read((char*)result[b].data(),result[b].size()*4);
++    for(auto id:result[b])if(id>=n)throw std::runtime_error("Partition ID out of range");
++  }
++  LOG(INFO)<<"PARTITIONS_REUSED path="<<path<<" blocks="<<nb;
++  return result;
++}
++}
+--- a/include/utils.h
++++ b/include/utils.h
+@@ -332,6 +332,7 @@
+     int num_hyperplanes = 12;
+     int climit = 128;
+     uint32_t seed = 42;
++    std::string partition_path, phase_log, input_identity;
+ 
+     void print() {
+       LOG(INFO) << "PiPNNConfig: cmax=" << cmax << " cmin=" << cmin << " p_samp=" << p_samp << " pmax=" << pmax
+--- a/src/pipnn.cpp
++++ b/src/pipnn.cpp
+@@ -4,6 +4,7 @@
+ #include <cstdio>
+ #include <functional>
+ #include <memory>
++#include <iomanip>
+ #include <random>
+ #include <string>
+ #include <vector>
+@@ -12,6 +13,7 @@
+ #include <omp.h>
+ 
+ #include "pipnn.h"
++#include "partition_cache.h"
+ #include "index.h"
+ #include "utils/index_build_utils.h"
+ #include "utils/timer.h"
+@@ -36,8 +38,9 @@
+     // Partition nodes into batches to limit temporary float buffer memory.
+     _sketch = new float[num_nodes * num_hyperplanes];
+     constexpr int64_t BATCH_SIZE = 100000;
+-    std::vector<float> buf;
++    #pragma omp parallel for schedule(static)
+     for (int64_t offset = 0; offset < num_nodes; offset += BATCH_SIZE) {
++      std::vector<float> buf;
+       int64_t batch = std::min(BATCH_SIZE, num_nodes - offset);
+       const float *batch_data;
+       if constexpr (std::is_same_v<T, float>) {
+@@ -102,6 +105,7 @@
+ 
+   void HashPruner::to_graph(std::vector<std::vector<unsigned>> &final_graph) {
+     final_graph.resize(_num_nodes);
++    #pragma omp parallel for schedule(static)
+     for (int64_t u = 0; u < _num_nodes; u++) {
+       for (const auto &slot : _reservoirs[u]) {
+         final_graph[u].push_back(slot.id);
+@@ -129,15 +133,25 @@
+     LOG(INFO) << "Using PiPNN builder";
+     LOG(INFO) << "Threads:" << omp_get_max_threads();
+     auto &pc = params.pipnn_config;
++    auto phase_start=std::chrono::steady_clock::now();
+     HashPruner pruner(total_node, _dim, pc.num_hyperplanes, pc.climit, _data.data(), pc.seed);
+ 
++    phase_log(pc,"hash_sketch",elapsed_s(phase_start));
+     pipeann::Timer link_timer;
++    phase_start=std::chrono::steady_clock::now();
+ 
+     _ep = calculate_entry_point();
++    phase_log(pc,"entry_point",elapsed_s(phase_start));
+ 
+     LOG(INFO) << "Start Partition";
+ 
+-    auto blocks = pipnn_partition(node_ids, params);
++    phase_start=std::chrono::steady_clock::now();
++    const auto identity=partition_identity(pc,_nd,_dim);
++    const bool reused=!pc.partition_path.empty() && std::filesystem::exists(pc.partition_path);
++    auto blocks = reused ? load_partitions(pc.partition_path,identity,_nd) : pipnn_partition(node_ids,params);
++    phase_log(pc,reused?"partition_load":"partition_compute",elapsed_s(phase_start));
++    if(!reused){phase_start=std::chrono::steady_clock::now();save_partitions(pc.partition_path,blocks,identity);
++      phase_log(pc,"partition_save",elapsed_s(phase_start));}
+ 
+     LOG(INFO) << "Finish Partition, " << ((double) link_timer.elapsed() / (double) 1000000) << "s";
+     LOG(INFO) << "Start Leaf Build";
+@@ -189,14 +203,21 @@
+       double update_time = std::chrono::duration<double>(t3 - t2).count();
+       total_build_time += build_time;
+       total_update_time += update_time;
++      LOG(INFO)<<"LEAF_PROGRESS blocks="<<g_end<<"/"<<blocks.size()<<" leaf_wall_s="<<total_build_time<<" hashprune_wall_s="<<total_update_time;
+     }
+ 
+     LOG(INFO) << "Finish Leaf build, total build " << total_build_time << "s, total update " << total_update_time
+               << "s";
+ 
++    phase_log(pc,"leaf_gemm_topk",total_build_time);
++    phase_log(pc,"hashprune",total_update_time);
++    phase_start=std::chrono::steady_clock::now();
+     pruner.to_graph(_final_graph);
++    phase_log(pc,"reservoir_to_graph",elapsed_s(phase_start));
++    phase_start=std::chrono::steady_clock::now();
+ 
+     final_prune(params);
++    phase_log(pc,"final_prune",elapsed_s(phase_start));
+     if (_nd > 0) {
+       LOG(INFO) << "done. Link time: " << ((double) link_timer.elapsed() / (double) 1000000) << "s";
+     }
+@@ -252,6 +273,11 @@
+         for (int j : candidates) {
+           if (partitions[idx].size() + partitions[j].size() <= (size_t) cmax) {
+             partitions[j].insert(partitions[j].end(), partitions[idx].begin(), partitions[idx].end());
++            // Overlapping partitions are sets of point IDs. Concatenating them
++            // can duplicate the same vertex and introduce zero-distance self edges.
++            auto &merged = partitions[j];
++            std::sort(merged.begin(), merged.end());
++            merged.erase(std::unique(merged.begin(), merged.end()), merged.end());
+             partitions[idx].clear();
+             break;
+           }
+@@ -272,7 +298,7 @@
+         // Parallel version
+         std::vector<T> center_data(num_centers * _dim);
+         for (int i = 0; i < num_centers; i++) {
+-          std::copy_n(_data.data() + _dim * (size_t) centers[i], _dim, center_data.data() + i * _dim);
++          std::copy_n(vector_at(centers[i]), _dim, center_data.data() + i * _dim);
+         }
+ 
+         int num_threads = omp_get_max_threads();
+@@ -289,7 +315,7 @@
+ 
+           std::vector<T> node_data_batch(batch_size * _dim);
+           for (size_t i = 0; i < batch_size; i++) {
+-            std::copy_n(_data.data() + _dim * (size_t) nodes[batch_start + i], _dim, node_data_batch.data() + i * _dim);
++            std::copy_n(vector_at(nodes[batch_start + i]), _dim, node_data_batch.data() + i * _dim);
+           }
+ 
+           std::vector<float> dist_batch(batch_size * num_centers);
+@@ -323,7 +349,7 @@
+         // Sequential version (batched bulk_compare)
+         std::vector<T> center_data(num_centers * _dim);
+         for (int i = 0; i < num_centers; i++) {
+-          std::copy_n(_data.data() + _dim * (size_t) centers[i], _dim, center_data.data() + i * _dim);
++          std::copy_n(vector_at(centers[i]), _dim, center_data.data() + i * _dim);
+         }
+ 
+         const size_t BATCH_SIZE = 2048;
+@@ -333,7 +359,7 @@
+ 
+           std::vector<T> node_data_batch(batch_size * _dim);
+           for (size_t i = 0; i < batch_size; i++) {
+-            std::copy_n(_data.data() + _dim * (size_t) nodes[batch_start + i], _dim, node_data_batch.data() + i * _dim);
++            std::copy_n(vector_at(nodes[batch_start + i]), _dim, node_data_batch.data() + i * _dim);
+           }
+ 
+           std::vector<float> dist_batch(batch_size * num_centers);
+@@ -400,6 +426,7 @@
+ 
+       merge(partitions);
+ 
++      if(!pc.partition_path.empty())save_partitions(pc.partition_path+".level1",partitions,partition_identity(pc,_nd,_dim)+":level1");
+       LOG(INFO) << "Finish First Level";
+ 
+       std::vector<Partition> sub_results(partitions.size());
+@@ -433,7 +460,7 @@
+ 
+     std::vector<T> node_data(n * _dim);
+     for (size_t i = 0; i < n; i++) {
+-      std::copy_n(_data.data() + _dim * (size_t) nodes[i], _dim, node_data.data() + i * _dim);
++      std::copy_n(vector_at(nodes[i]), _dim, node_data.data() + i * _dim);
+     }
+ 
+     std::vector<float> distances(n * n);

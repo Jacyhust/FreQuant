@@ -1,0 +1,5 @@
+dataset,source,method,base,queries,dim,bits,projection,k,refine_N,threads,warmup,repeats,pq_m,pq_train_samples,pq_iters,code_bytes_per_vector,code_storage_bytes,fit_sec,database_encode_sec,offline_prep_sec,query_encode_sec,query_encode_us_per_vector,truth_sec,scan_sec,scan_qps,end_to_end_query_sec,end_to_end_qps,top1,recall
+DBpedia1M,datasets/dbpedia1536.fbin,fp32,999000,200,1536,4,ortho,10,100,160,1,3,0,50000,8,6144,6137856000,0,0,0,0,0,3.23101,2.32203,86.1317,2.32203,86.1317,1,1
+DBpedia1M,datasets/dbpedia1536.fbin,FreQuant,999000,200,1536,4,ortho,10,100,160,1,3,0,50000,8,768,767232000,61.5555,6.6475,68.203,0.0239021,119.511,3.23101,0.371557,538.275,0.395459,505.741,1,1
+DBpedia1M,datasets/dbpedia1536.fbin,SQ4-SDC,999000,200,1536,4,ortho,10,100,160,1,3,0,50000,8,768,767232000,0.197189,0.597427,0.794616,0.00600425,30.0212,3.23101,1.5033,133.041,1.5093,132.511,1,1
+DBpedia1M,datasets/dbpedia1536.fbin,PQ4-SDC,999000,200,1536,4,ortho,10,100,160,1,3,1536,50000,8,768,767232000,1.26895,1.33203,2.60098,0.000349837,1.74918,3.23101,7.43299,26.9071,7.43334,26.9058,1,1

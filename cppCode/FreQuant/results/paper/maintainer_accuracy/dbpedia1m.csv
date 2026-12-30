@@ -1,0 +1,4 @@
+dataset,method,top1_mean,top1_std,recall_mean,recall_std,repeats,base,queries,dim,bits,refine_N
+dbpedia1m,RaBitQ,1.0,0.0,1.0,0.0,3,999000,200,1536,4,100
+dbpedia1m,TurboQuant-MSE,1.0,0.0,1.0,0.0,3,999000,200,1536,4,100
+dbpedia1m,TurboQuant-Prod,1.0,0.0,1.0,0.0,3,999000,200,1536,4,100

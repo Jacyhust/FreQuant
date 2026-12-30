@@ -1,0 +1,20 @@
+{
+  "mode": "cost",
+  "dimensions": [128, 384],
+  "transforms": ["dense_orthogonal", "randomized_hadamard"],
+  "seeds": [42],
+  "bits": 4,
+  "tail_fraction": 0.005,
+  "base_rows": 512,
+  "fit_rows": 128,
+  "query_rows": 32,
+  "single_query_samples": 4,
+  "timing_repeats": 1,
+  "base_batch_rows": 128,
+  "query_batch_rows": 32,
+  "blas_threads": 4,
+  "projection_threads": 4,
+  "data_seed": 42,
+  "output_dir": "../../results/runs/dimension_smoke",
+  "execution_enabled": true
+}

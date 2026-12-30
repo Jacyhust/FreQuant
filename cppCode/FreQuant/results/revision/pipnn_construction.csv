@@ -1,0 +1,9 @@
+dataset,method,seed,seconds,peak_rss_kib,scope
+mm100m,FreQuant,41,5057.63,302927632,saved partitions
+mm100m,FreQuant,42,4828.5,302666292,saved partitions
+mm100m,FreQuant,43,4715.22,302762492,saved partitions
+mm100m,PQ4,41,7154.83,303742008,saved partitions
+mm100m,PQ4,42,6364.68,304068688,saved partitions
+mm100m,PQ4,43,7330.58,303419356,saved partitions
+mm100m,SQ4,42,7079.58,303786588,saved partitions
+mm100m,FP32,42,36259.0182472,745036940,initial

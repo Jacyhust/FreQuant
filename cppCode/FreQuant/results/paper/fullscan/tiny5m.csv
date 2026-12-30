@@ -1,0 +1,5 @@
+dataset,source,method,base,queries,dim,bits,projection,k,refine_N,threads,warmup,repeats,pq_m,pq_train_samples,pq_iters,code_bytes_per_vector,code_storage_bytes,fit_sec,database_encode_sec,offline_prep_sec,query_encode_sec,query_encode_us_per_vector,truth_sec,scan_sec,scan_qps,end_to_end_query_sec,end_to_end_qps,top1,recall
+Tiny5M,datasets/tiny5m.data_new,fp32,4999800,200,384,4,ortho,10,100,160,1,3,0,50000,8,1536,7679692800,0,0,0,0,0,61.6257,3.57719,55.9098,3.57719,55.9098,1,1
+Tiny5M,datasets/tiny5m.data_new,FreQuant,4999800,200,384,4,ortho,10,100,160,1,3,0,50000,8,192,959961600,75.6373,5.86271,81.5,0.0264641,132.321,61.6257,0.561978,355.886,0.588442,339.88,1,0.997
+Tiny5M,datasets/tiny5m.data_new,SQ4-SDC,4999800,200,384,4,ortho,10,100,160,1,3,0,50000,8,192,959961600,0.123006,0.718445,0.841451,6.7787e-05,0.338935,61.6257,2.18349,91.5963,2.18356,91.5935,0.995,0.9675
+Tiny5M,datasets/tiny5m.data_new,PQ4-SDC,4999800,200,384,4,ortho,10,100,160,1,3,384,50000,8,192,959961600,0.443136,1.68218,2.12531,0.00810631,40.5315,61.6257,9.3886,21.3024,9.39671,21.2841,1,0.9995

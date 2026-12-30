@@ -1,0 +1,8 @@
+dataset,method,mode,measurement,code_bytes,norm_bytes,adjacency_bytes,original_bytes,total_bytes
+mm100m,FreQuant,ram,resident_data_inventory,204797911040,399995920,25999734800,0,231197641760
+mm100m,FreQuant,disk,resident_data_inventory,204797911040,399995920,0,0,205197906960
+mm100m,SQ4,ram,resident_data_inventory,204797911040,0,25999734800,0,230797645840
+mm100m,SQ4,disk,resident_data_inventory,204797911040,0,0,0,204797911040
+mm100m,PQ4,ram,resident_data_inventory,204797911040,0,25999734800,0,230797645840
+mm100m,PQ4,disk,resident_data_inventory,204797911040,0,0,0,204797911040
+mm100m,FP32,disk,approximate_separate_run,,,,,820000000000
